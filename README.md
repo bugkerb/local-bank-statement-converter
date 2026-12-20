@@ -3,7 +3,7 @@
 Convert PDF bank statements to clean CSV **100% locally in your browser or Node.js** — **0 bytes uploaded** to any server or third-party AI API.
 
 - **Live Offline-Ready App:** https://local-bank-statement.pages.dev
-- **Pro Lifetime Unlock ($29 one-time, unlimited pages, multi-PDF merge, Excel `.xlsx` & QuickBooks `.qbo`):** https://bugkerb.gumroad.com/
+- **Pro Lifetime Unlock ($29 one-time, unlimited pages, multi-PDF merge, Excel `.xlsx` & QuickBooks `.qbo`):** https://bugkerb.gumroad.com/l/local-bank-statement-pro
 
 ## Why Local-First Instead of $29–$299/mo Cloud Tools?
 
@@ -41,7 +41,7 @@ console.log(toCSV(audit.rows.slice(0, 15)));
 
 Need **unlimited pages**, **multi-PDF chronological merge**, **2-sheet Excel (`.xlsx`) with Audit tab**, **QuickBooks Web Connect (`.qbo`)**, and the **standalone offline desktop/browser ZIP**?
 
-👉 Get **LocalStatement Pro** ($29 once, no recurring fees): https://bugkerb.gumroad.com/
+👉 Get **LocalStatement Pro** ($29 once, no recurring fees): https://bugkerb.gumroad.com/l/local-bank-statement-pro (Direct Checkout: https://gumroad.com/checkout?product=dxsnxc&quantity=1)
 
 ## License
 
