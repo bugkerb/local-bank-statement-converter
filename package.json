@@ -1,0 +1,19 @@
+{
+  "name": "local-bank-statement-converter",
+  "version": "1.0.0",
+  "description": "100% client-side PDF bank statement row/column reconstructor, running-balance validator, and CSV exporter (MIT Lite Core).",
+  "type": "module",
+  "scripts": {
+    "test": "node --test test/*.test.mjs"
+  },
+  "license": "MIT",
+  "keywords": [
+    "pdf-to-csv",
+    "bank-statement",
+    "bookkeeping",
+    "accounting",
+    "offline-first",
+    "privacy",
+    "quickbooks"
+  ]
+}
