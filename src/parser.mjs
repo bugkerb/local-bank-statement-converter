@@ -270,20 +270,22 @@ export function groupItemsIntoRows(items, yTolerance = 3.5) {
 function detectColumnCenters(rows) {
   for (const row of rows) {
     const lower = row.text.toLowerCase();
-    const hasDate = /\b(date|posted|txn date|วันที่)\b/i.test(lower);
-    const hasDesc = /\b(description|details|particulars|memo|narrative|transaction|รายการ)\b/i.test(lower);
-    const hasMoney = /\b(debit|credit|withdrawal|deposit|amount|balance|money in|money out|จ่าย|รับ|คงเหลือ)\b/i.test(lower);
+    const hasDate = /\b(date|posted|txn date)\b/i.test(lower) || /วันที่/.test(lower);
+    const hasDesc = /\b(description|details|particulars|memo|narrative|transaction)\b/i.test(lower) || /รายการ/.test(lower);
+    const hasMoney =
+      /\b(debit|credit|withdrawal|deposit|amount|balance|money in|money out)\b/i.test(lower) ||
+      /(ถอน|ฝาก|จ่าย|รับ|จำนวนเงิน|คงเหลือ)/.test(lower);
     if (hasDate && (hasDesc || hasMoney)) {
       const cols = {};
       for (const item of row.items) {
         const s = item.str.toLowerCase();
         const cx = item.x + (item.width || 0) / 2;
-        if (/\b(date|posted|วันที่)\b/.test(s) && cols.dateX == null) cols.dateX = item.x;
-        else if (/\b(description|details|particulars|memo|narrative|รายการ)\b/.test(s) && cols.descX == null) cols.descX = item.x;
-        else if (/\b(debit|withdrawal|withdrawals|paid out|money out|dr|ถอน|จ่าย)\b/.test(s)) cols.debitX = cx;
-        else if (/\b(credit|deposit|deposits|paid in|money in|cr|ฝาก|รับ)\b/.test(s)) cols.creditX = cx;
-        else if (/\b(amount|จำนวนเงิน)\b/.test(s)) cols.amountX = cx;
-        else if (/\b(balance|running balance|คงเหลือ)\b/.test(s)) cols.balanceX = cx;
+        if ((/\b(date|posted)\b/.test(s) || /วันที่/.test(s)) && cols.dateX == null) cols.dateX = item.x;
+        else if ((/\b(description|details|particulars|memo|narrative)\b/.test(s) || /รายการ/.test(s)) && cols.descX == null) cols.descX = item.x;
+        else if (/\b(debit|withdrawal|withdrawals|paid out|money out|dr)\b/.test(s) || /(ถอน|จ่าย)/.test(s)) cols.debitX = cx;
+        else if (/\b(credit|deposit|deposits|paid in|money in|cr)\b/.test(s) || /(ฝาก|รับ)/.test(s)) cols.creditX = cx;
+        else if (/\b(amount)\b/.test(s) || /จำนวนเงิน/.test(s)) cols.amountX = cx;
+        else if (/\b(balance|running balance)\b/.test(s) || /คงเหลือ/.test(s)) cols.balanceX = cx;
       }
       if (cols.debitX != null || cols.creditX != null || cols.amountX != null || cols.balanceX != null) {
         cols.headerText = row.text;
@@ -607,32 +609,66 @@ export function parseStatementFromItems(items, options = {}) {
 }
 
 /**
+ * Normalize transactions to ascending chronological order.
+ * If ordered newest-first (descending), reverses same-day order deterministically.
+ */
+export function sortTransactionsChronologically(transactions = []) {
+  if (transactions.length <= 1) return transactions.map((tx) => ({ ...tx }));
+  const dated = transactions.filter((t) => t.date);
+  const isDescending =
+    dated.length >= 2 && dated[0].date.localeCompare(dated[dated.length - 1].date) > 0;
+
+  return transactions
+    .map((tx, idx) => ({ tx: { ...tx }, idx }))
+    .sort((a, b) => {
+      const cmp = (a.tx.date || '').localeCompare(b.tx.date || '');
+      if (cmp !== 0) return cmp;
+      return isDescending ? b.idx - a.idx : a.idx - b.idx;
+    })
+    .map((entry) => entry.tx);
+}
+
+/**
  * Merge multiple parsed PDF statements chronologically.
  */
 export function mergeStatements(parsedStatements) {
+  const withDates = parsedStatements.map((stmt, idx) => {
+    const normalizedTxs = sortTransactionsChronologically(stmt.transactions || []);
+    const earliestDate = normalizedTxs.find((t) => t.date)?.date || '';
+    const latestDate = [...normalizedTxs].reverse().find((t) => t.date)?.date || earliestDate;
+    return { stmt, normalizedTxs, earliestDate, latestDate, idx };
+  });
+
+  withDates.sort((a, b) => {
+    if (a.earliestDate !== b.earliestDate) {
+      if (!a.earliestDate) return 1;
+      if (!b.earliestDate) return -1;
+      return a.earliestDate.localeCompare(b.earliestDate);
+    }
+    if (a.latestDate !== b.latestDate) return a.latestDate.localeCompare(b.latestDate);
+    return a.idx - b.idx;
+  });
+
   const mergedTransactions = [];
   const warnings = [];
   let totalPages = 0;
 
-  for (const stmt of parsedStatements) {
-    totalPages += stmt.pageCount || 1;
-    if (stmt.warnings?.length) warnings.push(...stmt.warnings);
-    for (const tx of stmt.transactions || []) {
+  for (const entry of withDates) {
+    totalPages += entry.stmt.pageCount || 1;
+    if (entry.stmt.warnings?.length) warnings.push(...entry.stmt.warnings);
+    for (const tx of entry.normalizedTxs) {
       mergedTransactions.push({ ...tx });
     }
   }
 
-  mergedTransactions.sort((a, b) => {
-    if (a.date !== b.date) return a.date.localeCompare(b.date);
-    return 0;
-  });
+  mergedTransactions.sort((a, b) => (a.date || '').localeCompare(b.date || ''));
 
   mergedTransactions.forEach((tx, idx) => {
     tx.id = `tx_${idx + 1}`;
   });
 
-  const firstMeta = parsedStatements[0]?.metadata || {};
-  const lastMeta = parsedStatements[parsedStatements.length - 1]?.metadata || {};
+  const firstMeta = withDates[0]?.stmt?.metadata || {};
+  const lastMeta = withDates[withDates.length - 1]?.stmt?.metadata || {};
 
   return {
     metadata: {

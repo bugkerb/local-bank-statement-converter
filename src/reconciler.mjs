@@ -1,19 +1,21 @@
-import { round2 } from './parser.mjs';
+import { round2, sortTransactionsChronologically } from './parser.mjs';
 
 /**
  * Automatic Running-Balance Reconciliation Validator
  * Checks Opening + Credits - Debits == Closing and flags row-level discrepancies.
  */
 export function reconcileStatement(transactions = [], metadata = {}) {
+  const orderedTx = sortTransactionsChronologically(transactions);
+
   let openingBalance = metadata.openingBalance ?? null;
   let openingInferred = false;
 
-  if (openingBalance == null && transactions.length > 0) {
-    const firstWithBal = transactions.find((t) => t.balance != null);
+  if (openingBalance == null && orderedTx.length > 0) {
+    const firstWithBal = orderedTx.find((t) => t.balance != null);
     if (firstWithBal) {
       // Sum signed amounts up to and including firstWithBal
       let prefixNet = 0;
-      for (const t of transactions) {
+      for (const t of orderedTx) {
         prefixNet = round2(prefixNet + t.signedAmount);
         if (t === firstWithBal) break;
       }
@@ -28,8 +30,8 @@ export function reconcileStatement(transactions = [], metadata = {}) {
   const mismatchRows = [];
   const auditedRows = [];
 
-  for (let i = 0; i < transactions.length; i++) {
-    const tx = transactions[i];
+  for (let i = 0; i < orderedTx.length; i++) {
+    const tx = orderedTx[i];
     totalCredits = round2(totalCredits + (tx.credit || 0));
     totalDebits = round2(totalDebits + (tx.debit || 0));
 
@@ -76,9 +78,9 @@ export function reconcileStatement(transactions = [], metadata = {}) {
 
   let statementClosing = metadata.closingBalance ?? null;
   if (statementClosing == null) {
-    for (let i = transactions.length - 1; i >= 0; i--) {
-      if (transactions[i].balance != null) {
-        statementClosing = transactions[i].balance;
+    for (let i = orderedTx.length - 1; i >= 0; i--) {
+      if (orderedTx[i].balance != null) {
+        statementClosing = orderedTx[i].balance;
         break;
       }
     }
@@ -90,7 +92,7 @@ export function reconcileStatement(transactions = [], metadata = {}) {
       : null;
 
   let status = 'PARTIAL';
-  if (transactions.length === 0) {
+  if (orderedTx.length === 0) {
     status = 'EMPTY';
   } else if (
     openingBalance != null &&

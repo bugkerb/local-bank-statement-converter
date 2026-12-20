@@ -128,7 +128,7 @@ export function toQBO(rows, metadata = {}) {
     `        <CURDEF>${escapeXml(currency)}</CURDEF>`,
     '        <BANKACCTFROM>',
     '          <BANKID>000000000</BANKID>',
-    `          <ACCTID>${escapeXml(acctId)}</ACCTID>',`,
+    `          <ACCTID>${escapeXml(acctId)}</ACCTID>`,
     '          <ACCTTYPE>CHECKING</ACCTTYPE>',
     '        </BANKACCTFROM>',
     '        <BANKTRANLIST>',
@@ -145,9 +145,7 @@ export function toQBO(rows, metadata = {}) {
     '  </BANKMSGSRSV1>',
     '</OFX>',
     '',
-  ]
-    .join('\n')
-    .replace("'<", '<');
+  ].join('\n');
 }
 
 // --- Zero-dependency CRC32 + STORE ZIP Builder for valid OOXML .xlsx ---
